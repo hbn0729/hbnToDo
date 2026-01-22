@@ -2,9 +2,6 @@ import 'dart:io';
 import 'package:excel/excel.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:path_provider/path_provider.dart';
-import 'package:share_plus/share_plus.dart';
-import 'package:flutter/foundation.dart' show kIsWeb;
-import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
 import '../models/session.dart';
 import '../models/task.dart';
@@ -124,8 +121,8 @@ class ExcelIO {
     final file = File(result.files.single.path!);
     final bytes = await file.readAsBytes();
     final excel = Excel.decodeBytes(bytes);
+    if (excel.tables.isEmpty) return {'rows': [], 'errors': []};
     final tableKey = excel.tables.keys.first;
-    if (tableKey == null) return {'rows': [], 'errors': []};
     final sheet = excel.tables[tableKey]!;
     final rows = sheet.rows;
 

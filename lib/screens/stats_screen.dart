@@ -36,88 +36,118 @@ class _StatsScreenState extends State<StatsScreen> {
   }
 
   Future<void> _showImportErrors(List<dynamic> errors) async {
-    await showDialog(context: context, builder: (ctx) {
-      return AlertDialog(
-        title: const Text('导入解析错误'),
-        content: SizedBox(
-          width: double.maxFinite,
-          height: 320,
-          child: Column(
-            children: [
-              Expanded(
-                child: ListView.builder(
-                  itemCount: errors.length,
-                  itemBuilder: (c, i) {
-                    final e = errors[i];
-                    final row = e['row']?.toString() ?? '?';
-                    final reason = e['reason']?.toString() ?? '';
-                    final raw = e['raw']?.toString() ?? '';
-                    return ListTile(
-                      title: Text('第 $row 行 — $reason'),
-                      subtitle: raw.isNotEmpty ? Text(raw, maxLines: 2, overflow: TextOverflow.ellipsis) : null,
-                    );
-                  },
-                ),
-              ),
-              const SizedBox(height: 8),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.end,
-                children: [
-                  TextButton(onPressed: () => Navigator.of(ctx).pop(), child: const Text('关闭')),
-                  ElevatedButton(
-                    onPressed: () async {
-                      Navigator.of(ctx).pop();
-                      try {
-                        final report = await ExcelIO.saveErrorsReport(errors);
-                        // offer share or show path
-                        final action = await showModalBottomSheet<String>(context: context, builder: (sheetCtx) {
-                          return SafeArea(
-                            child: Column(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                ListTile(title: const Text('错误报告已生成'), subtitle: Text(report.path)),
-                                ListTile(
-                                  leading: const Icon(Icons.open_in_new),
-                                  title: const Text('打开所在文件夹'),
-                                  onTap: () => Navigator.of(sheetCtx).pop('open'),
-                                ),
-                                ListTile(
-                                  leading: const Icon(Icons.share),
-                                  title: const Text('分享错误报告'),
-                                  onTap: () => Navigator.of(sheetCtx).pop('share'),
-                                ),
-                                const SizedBox(height: 8),
-                              ],
-                            ),
-                          );
-                        });
-
-                        if (action == 'share') {
-                          try {
-                            if (!kIsWeb) {
-                              await Share.shareXFiles([XFile(report.path)], text: 'Listtodo import errors');
-                            } else {
-                              await Share.share('Listtodo import errors: ${report.path}');
-                            }
-                          } catch (_) {
-                            ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('分享失败')));
-                          }
-                        } else if (action == 'open') {
-                          ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('错误报告位置: ${report.path}')));
-                        }
-                      } catch (ex) {
-                        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('生成错误报告失败')));
-                      }
+    await showDialog(
+      context: context,
+      builder: (ctx) {
+        return AlertDialog(
+          title: const Text('导入解析错误'),
+          content: SizedBox(
+            width: double.maxFinite,
+            height: 320,
+            child: Column(
+              children: [
+                Expanded(
+                  child: ListView.builder(
+                    itemCount: errors.length,
+                    itemBuilder: (c, i) {
+                      final e = errors[i];
+                      final row = e['row']?.toString() ?? '?';
+                      final reason = e['reason']?.toString() ?? '';
+                      final raw = e['raw']?.toString() ?? '';
+                      return ListTile(
+                        title: Text('第 $row 行 — $reason'),
+                        subtitle: raw.isNotEmpty
+                            ? Text(
+                                raw,
+                                maxLines: 2,
+                                overflow: TextOverflow.ellipsis,
+                              )
+                            : null,
+                      );
                     },
-                    child: const Text('下载错误报告'),
                   ),
-                ],
-              ),
-            ],
+                ),
+                const SizedBox(height: 8),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.end,
+                  children: [
+                    TextButton(
+                      onPressed: () => Navigator.of(ctx).pop(),
+                      child: const Text('关闭'),
+                    ),
+                    ElevatedButton(
+                      onPressed: () async {
+                        Navigator.of(ctx).pop();
+                        try {
+                          final report = await ExcelIO.saveErrorsReport(errors);
+                          // offer share or show path
+                          final action = await showModalBottomSheet<String>(
+                            context: context,
+                            builder: (sheetCtx) {
+                              return SafeArea(
+                                child: Column(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    ListTile(
+                                      title: const Text('错误报告已生成'),
+                                      subtitle: Text(report.path),
+                                    ),
+                                    ListTile(
+                                      leading: const Icon(Icons.open_in_new),
+                                      title: const Text('打开所在文件夹'),
+                                      onTap: () =>
+                                          Navigator.of(sheetCtx).pop('open'),
+                                    ),
+                                    ListTile(
+                                      leading: const Icon(Icons.share),
+                                      title: const Text('分享错误报告'),
+                                      onTap: () =>
+                                          Navigator.of(sheetCtx).pop('share'),
+                                    ),
+                                    const SizedBox(height: 8),
+                                  ],
+                                ),
+                              );
+                            },
+                          );
+
+                          if (action == 'share') {
+                            try {
+                              if (!kIsWeb) {
+                                await Share.shareXFiles([
+                                  XFile(report.path),
+                                ], text: 'Listtodo import errors');
+                              } else {
+                                await Share.share(
+                                  'Listtodo import errors: ${report.path}',
+                                );
+                              }
+                            } catch (_) {
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                const SnackBar(content: Text('分享失败')),
+                              );
+                            }
+                          } else if (action == 'open') {
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              SnackBar(content: Text('错误报告位置: ${report.path}')),
+                            );
+                          }
+                        } catch (ex) {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            const SnackBar(content: Text('生成错误报告失败')),
+                          );
+                        }
+                      },
+                      child: const Text('下载错误报告'),
+                    ),
+                  ],
+                ),
+              ],
+            ),
           ),
-        ),
-      );
-    });
+        );
+      },
+    );
   }
 
   void _updateStats() {
@@ -604,14 +634,17 @@ class _StatsScreenState extends State<StatsScreen> {
             title: const Text('导入完成'),
             content: Text(
               '导入 $imported 行，创建 $createdTasks 个任务，跳过缺失 $skippedMissing 行，跳过重复 $skippedDuplicate 行。' +
-                  (errors.isNotEmpty ? '\n解析错误 ${errors.length} 行，可查看错误详情。' : ''),
+                  (errors.isNotEmpty
+                      ? '\n解析错误 ${errors.length} 行，可查看错误详情。'
+                      : ''),
             ),
             actions: [
               if (errors.isNotEmpty)
                 TextButton(
                   onPressed: () {
                     Navigator.of(context).pop();
-                    _showImportErrors(errors);
+                    // delay to avoid showDialog called while previous is closing
+                    Future.microtask(() => _showImportErrors(errors));
                   },
                   child: const Text('查看错误详情'),
                 ),
