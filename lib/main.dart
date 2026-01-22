@@ -1,12 +1,8 @@
-import 'dart:io';
-
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:provider/provider.dart';
-import 'package:sqflite_common_ffi/sqflite_ffi.dart';
-import 'package:sqflite_common_ffi_web/sqflite_ffi_web.dart';
 import 'providers/todo_provider.dart';
 import 'screens/todo_list_screen.dart';
 import 'screens/stats_screen.dart';
@@ -21,13 +17,8 @@ Future<void> main() async {
     // 可以在这里添加性能监控或强制刷新率，但通常不需要
   });
 
-  // Windows/macOS/Linux/Web: initialize FFI database factory
-  if (!kIsWeb && (Platform.isWindows || Platform.isLinux || Platform.isMacOS)) {
-    sqfliteFfiInit();
-    databaseFactory = databaseFactoryFfi;
-  } else if (kIsWeb) {
-    databaseFactory = databaseFactoryFfiWeb;
-  }
+  // Desktop/Web FFI database initialization removed to avoid sqlite3
+  // native asset downloads during Android builds.
 
   runApp(
     MultiProvider(

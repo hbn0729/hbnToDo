@@ -82,10 +82,10 @@ class ExcelIO {
     }
 
     final bytes = excel.encode();
-    final dir = await getApplicationDocumentsDirectory();
+    final dir = await getExternalStorageDirectory();
     final fileName =
         'listtodo-export-${DateTime.now().toIso8601String().replaceAll(':', '-')}.xlsx';
-    final file = File('${dir.path}/$fileName');
+    final file = File('${dir?.path ?? '/storage/emulated/0'}/$fileName');
     await file.writeAsBytes(bytes!);
     return file;
   }
