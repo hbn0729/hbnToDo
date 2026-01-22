@@ -1,4 +1,3 @@
-
 import 'package:sqflite/sqflite.dart';
 import 'package:path/path.dart';
 import '../models/task.dart';
@@ -50,35 +49,62 @@ class DatabaseHelper {
   // Task CRUD
   Future<void> insertTask(Task task) async {
     final db = await database;
-    await db.insert('tasks', task.toMap(), conflictAlgorithm: ConflictAlgorithm.replace);
+    await db.insert(
+      'tasks',
+      task.toMap(),
+      conflictAlgorithm: ConflictAlgorithm.replace,
+    );
   }
 
   Future<List<Task>> getTasks() async {
     final db = await database;
-    final maps = await db.query('tasks', where: 'isDeleted = 0', orderBy: 'createdAt DESC');
+    final maps = await db.query(
+      'tasks',
+      where: 'isDeleted = 0',
+      orderBy: 'createdAt DESC',
+    );
     return List.generate(maps.length, (i) => Task.fromMap(maps[i]));
   }
 
   Future<void> updateTask(Task task) async {
     final db = await database;
-    await db.update('tasks', task.toMap(), where: 'id = ?', whereArgs: [task.id]);
+    await db.update(
+      'tasks',
+      task.toMap(),
+      where: 'id = ?',
+      whereArgs: [task.id],
+    );
   }
 
   Future<void> deleteTask(String id) async {
     final db = await database;
     // Soft delete
-    await db.update('tasks', {'isDeleted': 1}, where: 'id = ?', whereArgs: [id]);
+    await db.update(
+      'tasks',
+      {'isDeleted': 1},
+      where: 'id = ?',
+      whereArgs: [id],
+    );
   }
 
   // Session CRUD
   Future<void> insertSession(Session session) async {
     final db = await database;
-    await db.insert('sessions', session.toMap(), conflictAlgorithm: ConflictAlgorithm.replace);
+    await db.insert(
+      'sessions',
+      session.toMap(),
+      conflictAlgorithm: ConflictAlgorithm.replace,
+    );
   }
 
   Future<List<Session>> getSessionsForTask(String taskId) async {
     final db = await database;
-    final maps = await db.query('sessions', where: 'taskId = ?', whereArgs: [taskId], orderBy: 'startTime DESC');
+    final maps = await db.query(
+      'sessions',
+      where: 'taskId = ?',
+      whereArgs: [taskId],
+      orderBy: 'startTime DESC',
+    );
     return List.generate(maps.length, (i) => Session.fromMap(maps[i]));
   }
 
@@ -97,14 +123,22 @@ class DatabaseHelper {
     return List.generate(maps.length, (i) => Session.fromMap(maps[i]));
   }
 
-  Future<List<Session>> getSessionsForDate(int startTimestamp, int endTimestamp) async {
+  Future<List<Session>> getSessionsForDate(
+    int startTimestamp,
+    int endTimestamp,
+  ) async {
     final db = await database;
-    // We filter by endTime to attribute the session to the day it ended (as per PRD)
-    final maps = await db.query(
-      'sessions', 
-      where: 'endTime >= ? AND endTime <= ?', 
-      whereArgs: [startTimestamp, endTimestamp]
+    // Filter by endTime and ensure the task is not deleted
+    final maps = await db.rawQuery(
+      '''
+      SELECT sessions.* 
+      FROM sessions
+      INNER JOIN tasks ON sessions.taskId = tasks.id
+      WHERE sessions.endTime >= ? AND sessions.endTime <= ? AND tasks.isDeleted = 0
+    ''',
+      [startTimestamp, endTimestamp],
     );
+
     return List.generate(maps.length, (i) => Session.fromMap(maps[i]));
   }
 

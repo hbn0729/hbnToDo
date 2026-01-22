@@ -1,9 +1,8 @@
-
 class Session {
   final String id;
   final String taskId;
   final int startTime; // Timestamp milliseconds
-  final int endTime;   // Timestamp milliseconds
+  final int endTime; // Timestamp milliseconds
   final int durationSeconds;
 
   Session({

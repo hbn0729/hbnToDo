@@ -1,4 +1,3 @@
-
 import 'package:flutter/material.dart';
 import '../models/task.dart';
 
@@ -30,38 +29,61 @@ class TaskCard extends StatelessWidget {
   Widget build(BuildContext context) {
     return Card(
       margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-      elevation: 2,
-      child: ListTile(
-        leading: CircleAvatar(
-          backgroundColor: Color(task.color),
-          child: Text(
-            task.name.isNotEmpty ? task.name[0].toUpperCase() : '?',
-            style: const TextStyle(color: Colors.white),
-          ),
-        ),
-        title: Text(task.name, style: const TextStyle(fontWeight: FontWeight.bold)),
-        subtitle: Text('今日已学: ${_formatDuration(todayDuration)}'),
-        trailing: Row(
-          mainAxisSize: MainAxisSize.min,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+        child: Row(
           children: [
-            IconButton(
-              icon: const Icon(Icons.play_arrow_rounded, color: Colors.green, size: 32),
-              onPressed: onStart,
+            Container(
+              width: 40,
+              height: 40,
+              decoration: BoxDecoration(
+                color: Color(task.color),
+                borderRadius: BorderRadius.circular(12),
+              ),
+              alignment: Alignment.center,
+              child: Text(
+                task.name.isNotEmpty ? task.name[0].toUpperCase() : '?',
+                style: const TextStyle(
+                  color: Colors.white,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
             ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    task.name,
+                    style: const TextStyle(
+                      fontWeight: FontWeight.w700,
+                      fontSize: 16,
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    '今日专注 ${_formatDuration(todayDuration)}',
+                    style: TextStyle(color: Colors.grey.shade600, fontSize: 12),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(width: 8),
+            FilledButton.tonalIcon(
+              onPressed: onStart,
+              icon: const Icon(Icons.play_arrow_rounded, size: 18),
+              label: const Text('开始'),
+            ),
+            const SizedBox(width: 6),
             PopupMenuButton(
               onSelected: (value) {
                 if (value == 'edit') onEdit();
                 if (value == 'delete') onDelete();
               },
               itemBuilder: (context) => [
-                const PopupMenuItem(
-                  value: 'edit',
-                  child: Text('编辑'),
-                ),
-                const PopupMenuItem(
-                  value: 'delete',
-                  child: Text('删除'),
-                ),
+                const PopupMenuItem(value: 'edit', child: Text('编辑')),
+                const PopupMenuItem(value: 'delete', child: Text('删除')),
               ],
             ),
           ],

@@ -1,4 +1,3 @@
-
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:uuid/uuid.dart';
@@ -16,15 +15,16 @@ class TodoProvider with ChangeNotifier {
   Timer? _timer;
   int _currentSeconds = 0;
   bool _isPaused = false;
-  
+
   // Robust timer state
   DateTime? _sessionStartTime; // When the session originally started
-  Duration _accumulatedDuration = Duration.zero; // Time accrued before current segment
+  Duration _accumulatedDuration =
+      Duration.zero; // Time accrued before current segment
   DateTime? _currentSegmentStartTime; // Start of current running segment
-  
+
   // Cache for today's durations per task
   Map<String, int> _todayTaskDurations = {};
-  
+
   // Stats Screen Data
   Map<String, int> _statsDurations = {};
   int _statsTotalDuration = 0;
@@ -35,7 +35,7 @@ class TodoProvider with ChangeNotifier {
   int get currentSeconds => _currentSeconds;
   bool get isPaused => _isPaused;
   DateTime get currentStatsDate => _currentStatsDate;
-  
+
   Map<String, int> get statsDurations => _statsDurations;
   int get statsTotalDuration => _statsTotalDuration;
 
@@ -92,9 +92,15 @@ class TodoProvider with ChangeNotifier {
 
     await prefs.setString('activeTaskId', _activeTaskId!);
     await prefs.setBool('isPaused', _isPaused);
-    await prefs.setInt('sessionStartTime', _sessionStartTime?.millisecondsSinceEpoch ?? 0);
+    await prefs.setInt(
+      'sessionStartTime',
+      _sessionStartTime?.millisecondsSinceEpoch ?? 0,
+    );
     await prefs.setInt('accumulatedSeconds', _accumulatedDuration.inSeconds);
-    await prefs.setInt('segmentStartTime', _currentSegmentStartTime?.millisecondsSinceEpoch ?? 0);
+    await prefs.setInt(
+      'segmentStartTime',
+      _currentSegmentStartTime?.millisecondsSinceEpoch ?? 0,
+    );
   }
 
   Future<void> _restoreTimerState() async {
@@ -161,8 +167,10 @@ class TodoProvider with ChangeNotifier {
 
   void pauseTimer() {
     if (_isPaused || _currentSegmentStartTime == null) return;
-    
-    _accumulatedDuration += DateTime.now().difference(_currentSegmentStartTime!);
+
+    _accumulatedDuration += DateTime.now().difference(
+      _currentSegmentStartTime!,
+    );
     _currentSegmentStartTime = null;
     _isPaused = true;
     _timer?.cancel();
@@ -185,9 +193,11 @@ class TodoProvider with ChangeNotifier {
 
     // Calculate final duration
     if (!_isPaused && _currentSegmentStartTime != null) {
-       _accumulatedDuration += DateTime.now().difference(_currentSegmentStartTime!);
+      _accumulatedDuration += DateTime.now().difference(
+        _currentSegmentStartTime!,
+      );
     }
-    
+
     // Capture values before reset
     final finalDuration = _accumulatedDuration.inSeconds;
     final finalTaskId = _activeTaskId!;
@@ -196,7 +206,7 @@ class TodoProvider with ChangeNotifier {
 
     _timer?.cancel();
     _timer = null;
-    
+
     // Reset state
     _activeTaskId = null;
     _currentSeconds = 0;
@@ -231,12 +241,16 @@ class TodoProvider with ChangeNotifier {
     final startMillis = start.millisecondsSinceEpoch;
     final endMillis = end.millisecondsSinceEpoch;
 
-    final sessions = await DatabaseHelper.instance.getSessionsForDate(startMillis, endMillis);
-    
+    final sessions = await DatabaseHelper.instance.getSessionsForDate(
+      startMillis,
+      endMillis,
+    );
+
     _statsDurations = {};
     _statsTotalDuration = 0;
     for (var session in sessions) {
-      _statsDurations[session.taskId] = (_statsDurations[session.taskId] ?? 0) + session.durationSeconds;
+      _statsDurations[session.taskId] =
+          (_statsDurations[session.taskId] ?? 0) + session.durationSeconds;
       _statsTotalDuration += session.durationSeconds;
     }
     notifyListeners();
@@ -244,27 +258,225 @@ class TodoProvider with ChangeNotifier {
 
   Future<void> loadStatsForDate(DateTime date) async {
     _currentStatsDate = DateTime(date.year, date.month, date.day);
-    final startOfDay = DateTime(date.year, date.month, date.day).millisecondsSinceEpoch;
-    final endOfDay = DateTime(date.year, date.month, date.day, 23, 59, 59).millisecondsSinceEpoch;
+    final startOfDay = DateTime(
+      date.year,
+      date.month,
+      date.day,
+    ).millisecondsSinceEpoch;
+    final endOfDay = DateTime(
+      date.year,
+      date.month,
+      date.day,
+      23,
+      59,
+      59,
+    ).millisecondsSinceEpoch;
 
-    final sessions = await DatabaseHelper.instance.getSessionsForDate(startOfDay, endOfDay);
-    
+    final sessions = await DatabaseHelper.instance.getSessionsForDate(
+      startOfDay,
+      endOfDay,
+    );
+
     _todayTaskDurations = {};
     for (var session in sessions) {
-      _todayTaskDurations[session.taskId] = (_todayTaskDurations[session.taskId] ?? 0) + session.durationSeconds;
+      _todayTaskDurations[session.taskId] =
+          (_todayTaskDurations[session.taskId] ?? 0) + session.durationSeconds;
     }
     notifyListeners();
   }
 
-  Future<List<Session>> getSessionsForTaskOnDate(String taskId, DateTime date) async {
-    final startOfDay = DateTime(date.year, date.month, date.day).millisecondsSinceEpoch;
-    final endOfDay = DateTime(date.year, date.month, date.day, 23, 59, 59).millisecondsSinceEpoch;
-    return DatabaseHelper.instance.getSessionsForTaskAndDate(taskId, startOfDay, endOfDay);
+  Future<List<Session>> getSessionsForTaskOnDate(
+    String taskId,
+    DateTime date,
+  ) async {
+    final startOfDay = DateTime(
+      date.year,
+      date.month,
+      date.day,
+    ).millisecondsSinceEpoch;
+    final endOfDay = DateTime(
+      date.year,
+      date.month,
+      date.day,
+      23,
+      59,
+      59,
+    ).millisecondsSinceEpoch;
+    return DatabaseHelper.instance.getSessionsForTaskAndDate(
+      taskId,
+      startOfDay,
+      endOfDay,
+    );
+  }
+
+  Future<List<Session>> getSessionsForDate(DateTime date) async {
+    final startOfDay = DateTime(
+      date.year,
+      date.month,
+      date.day,
+    ).millisecondsSinceEpoch;
+    final endOfDay = DateTime(
+      date.year,
+      date.month,
+      date.day,
+      23,
+      59,
+      59,
+    ).millisecondsSinceEpoch;
+    return DatabaseHelper.instance.getSessionsForDate(startOfDay, endOfDay);
+  }
+
+  Future<List<Session>> getSessionsInRange(DateTime start, DateTime end) async {
+    final startMillis = DateTime(
+      start.year,
+      start.month,
+      start.day,
+    ).millisecondsSinceEpoch;
+    final endMillis = DateTime(
+      end.year,
+      end.month,
+      end.day,
+      23,
+      59,
+      59,
+    ).millisecondsSinceEpoch;
+    return DatabaseHelper.instance.getSessionsForDate(startMillis, endMillis);
   }
 
   Future<void> deleteSession(String sessionId) async {
     await DatabaseHelper.instance.deleteSession(sessionId);
     await loadStatsForDate(_currentStatsDate);
+  }
+
+  /// Import parsed session rows into database
+  /// rows: list of maps with keys: startMillis, endMillis, name, minutes, status, range
+  /// options:
+  ///  - createMissingTask: if true, create a new Task when name not found
+  ///  - skipDuplicate: if true, skip inserting sessions that match existing start&end for same task
+  Future<Map<String, int>> importSessions(
+    List<Map<String, dynamic>> rows, {
+    required bool createMissingTask,
+    required bool skipDuplicate,
+  }) async {
+    int imported = 0;
+    int skippedMissingTask = 0;
+    int skippedDuplicate = 0;
+    int createdTasks = 0;
+
+    // Load current tasks
+    await _loadTasks();
+    final nameToTask = {for (var t in _tasks) t.name.toLowerCase(): t};
+
+    for (final row in rows) {
+      final name = (row['name'] ?? '').toString();
+      if (name.isEmpty) {
+        skippedMissingTask++;
+        continue;
+      }
+
+      Task? task = nameToTask[name.toLowerCase()];
+      if (task == null) {
+        if (createMissingTask) {
+          final newTask = Task(
+            id: const Uuid().v4(),
+            name: name,
+            createdAt: DateTime.now().millisecondsSinceEpoch,
+          );
+          await DatabaseHelper.instance.insertTask(newTask);
+          createdTasks++;
+          // reload tasks map
+          await _loadTasks();
+          task = _tasks.firstWhere((t) => t.id == newTask.id);
+          nameToTask[task.name.toLowerCase()] = task;
+        } else {
+          skippedMissingTask++;
+          continue;
+        }
+      }
+
+      final start = row['startMillis'] as int;
+      final end = row['endMillis'] as int;
+
+      // Overlap detection: if there's any existing session for the same task that overlaps
+      // with the imported session, merge by extending the start/end to encompass both.
+      // Default behavior: MERGE overlaps.
+      final overlapping = await DatabaseHelper.instance.database.then((
+        db,
+      ) async {
+        final maps = await db.query(
+          'sessions',
+          where: 'taskId = ? AND NOT (endTime <= ? OR startTime >= ?)',
+          whereArgs: [task!.id, start, end],
+        );
+        return maps;
+      });
+
+      if (overlapping.isNotEmpty) {
+        // Merge: compute combined start/end and duration
+        final existing = overlapping.first; // merge with first found
+        final existingStart = existing['startTime'] as int;
+        final existingEnd = existing['endTime'] as int;
+        final mergedStart = start < existingStart ? start : existingStart;
+        final mergedEnd = end > existingEnd ? end : existingEnd;
+        final mergedDurationSeconds = (mergedEnd - mergedStart) ~/ 1000;
+
+        // Update existing session record
+        await DatabaseHelper.instance.database.then((db) async {
+          await db.update(
+            'sessions',
+            {
+              'startTime': mergedStart,
+              'endTime': mergedEnd,
+              'durationSeconds': mergedDurationSeconds,
+            },
+            where: 'id = ?',
+            whereArgs: [existing['id']],
+          );
+        });
+
+        // count as imported (merged)
+        imported++;
+        continue;
+      }
+
+      // Check duplicate: exact same start & end & taskId
+      final existing = await DatabaseHelper.instance.database.then((db) async {
+        final maps = await db.query(
+          'sessions',
+          where: 'taskId = ? AND startTime = ? AND endTime = ?',
+          whereArgs: [task!.id, start, end],
+        );
+        return maps;
+      });
+
+      if (existing.isNotEmpty && skipDuplicate) {
+        skippedDuplicate++;
+        continue;
+      }
+
+      final durationSeconds = ((row['minutes'] as int) * 60);
+      final session = Session(
+        id: const Uuid().v4(),
+        taskId: task.id,
+        startTime: start,
+        endTime: end,
+        durationSeconds: durationSeconds,
+      );
+
+      await DatabaseHelper.instance.insertSession(session);
+      imported++;
+    }
+
+    // Refresh stats and tasks
+    await _loadTasks();
+    await loadStatsForDate(_currentStatsDate);
+
+    return {
+      'imported': imported,
+      'skippedMissingTask': skippedMissingTask,
+      'skippedDuplicate': skippedDuplicate,
+      'createdTasks': createdTasks,
+    };
   }
 
   int getTodayDuration(String taskId) {
@@ -282,11 +494,13 @@ class TodoProvider with ChangeNotifier {
 
   Task? get topTaskToday {
     if (_todayTaskDurations.isEmpty) return null;
-    String topId = _todayTaskDurations.entries.reduce((a, b) => a.value >= b.value ? a : b).key;
+    String topId = _todayTaskDurations.entries
+        .reduce((a, b) => a.value >= b.value ? a : b)
+        .key;
     if (_tasks.isEmpty) return null;
     return _tasks.firstWhere((t) => t.id == topId, orElse: () => _tasks.first);
   }
-  
+
   // Get sessions for chart (Task Name -> Duration)
   Map<String, double> getChartData() {
     Map<String, double> data = {};

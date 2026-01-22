@@ -35,6 +35,91 @@ class _StatsScreenState extends State<StatsScreen> {
     Future.microtask(() => _updateStats());
   }
 
+  Future<void> _showImportErrors(List<dynamic> errors) async {
+    await showDialog(context: context, builder: (ctx) {
+      return AlertDialog(
+        title: const Text('导入解析错误'),
+        content: SizedBox(
+          width: double.maxFinite,
+          height: 320,
+          child: Column(
+            children: [
+              Expanded(
+                child: ListView.builder(
+                  itemCount: errors.length,
+                  itemBuilder: (c, i) {
+                    final e = errors[i];
+                    final row = e['row']?.toString() ?? '?';
+                    final reason = e['reason']?.toString() ?? '';
+                    final raw = e['raw']?.toString() ?? '';
+                    return ListTile(
+                      title: Text('第 $row 行 — $reason'),
+                      subtitle: raw.isNotEmpty ? Text(raw, maxLines: 2, overflow: TextOverflow.ellipsis) : null,
+                    );
+                  },
+                ),
+              ),
+              const SizedBox(height: 8),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.end,
+                children: [
+                  TextButton(onPressed: () => Navigator.of(ctx).pop(), child: const Text('关闭')),
+                  ElevatedButton(
+                    onPressed: () async {
+                      Navigator.of(ctx).pop();
+                      try {
+                        final report = await ExcelIO.saveErrorsReport(errors);
+                        // offer share or show path
+                        final action = await showModalBottomSheet<String>(context: context, builder: (sheetCtx) {
+                          return SafeArea(
+                            child: Column(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                ListTile(title: const Text('错误报告已生成'), subtitle: Text(report.path)),
+                                ListTile(
+                                  leading: const Icon(Icons.open_in_new),
+                                  title: const Text('打开所在文件夹'),
+                                  onTap: () => Navigator.of(sheetCtx).pop('open'),
+                                ),
+                                ListTile(
+                                  leading: const Icon(Icons.share),
+                                  title: const Text('分享错误报告'),
+                                  onTap: () => Navigator.of(sheetCtx).pop('share'),
+                                ),
+                                const SizedBox(height: 8),
+                              ],
+                            ),
+                          );
+                        });
+
+                        if (action == 'share') {
+                          try {
+                            if (!kIsWeb) {
+                              await Share.shareXFiles([XFile(report.path)], text: 'Listtodo import errors');
+                            } else {
+                              await Share.share('Listtodo import errors: ${report.path}');
+                            }
+                          } catch (_) {
+                            ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('分享失败')));
+                          }
+                        } else if (action == 'open') {
+                          ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('错误报告位置: ${report.path}')));
+                        }
+                      } catch (ex) {
+                        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('生成错误报告失败')));
+                      }
+                    },
+                    child: const Text('下载错误报告'),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      );
+    });
+  }
+
   void _updateStats() {
     final range = _calculateRange();
     Provider.of<TodoProvider>(
@@ -151,30 +236,33 @@ class _StatsScreenState extends State<StatsScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('统计'), actions: [
-        IconButton(
-          icon: const Icon(Icons.more_vert),
-          onPressed: () async {
-            final selected = await showMenu<String>(
-              context: context,
-              position: RelativeRect.fromLTRB(1000, 80, 8, 0),
-              items: [
-                const PopupMenuItem(value: 'export', child: Text('导出数据')),
-                const PopupMenuItem(value: 'import', child: Text('导入数据')),
-              ],
-            );
+      appBar: AppBar(
+        title: const Text('统计'),
+        actions: [
+          IconButton(
+            icon: const Icon(Icons.more_vert),
+            onPressed: () async {
+              final selected = await showMenu<String>(
+                context: context,
+                position: RelativeRect.fromLTRB(1000, 80, 8, 0),
+                items: [
+                  const PopupMenuItem(value: 'export', child: Text('导出数据')),
+                  const PopupMenuItem(value: 'import', child: Text('导入数据')),
+                ],
+              );
 
-            if (selected == 'export') {
-              // fire export flow
-              _onExport();
-            }
+              if (selected == 'export') {
+                // fire export flow
+                _onExport();
+              }
 
-            if (selected == 'import') {
-              _onImport();
-            }
-          },
-        ),
-      ]),
+              if (selected == 'import') {
+                _onImport();
+              }
+            },
+          ),
+        ],
+      ),
       body: Consumer<TodoProvider>(
         builder: (ctx, provider, child) {
           final statsMap = provider.statsDurations;
@@ -356,32 +444,40 @@ class _StatsScreenState extends State<StatsScreen> {
       // Offer to copy to Downloads or share
       final copied = await ExcelIO.copyToDownloads(file);
       if (copied != null) {
-        final action = await showModalBottomSheet<String>(context: context, builder: (ctx) {
-          return SafeArea(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                ListTile(title: const Text('导出成功'), subtitle: Text('已保存: ${copied.path}')),
-                ListTile(
-                  leading: const Icon(Icons.open_in_new),
-                  title: const Text('打开所在文件夹'),
-                  onTap: () => Navigator.of(ctx).pop('open'),
-                ),
-                ListTile(
-                  leading: const Icon(Icons.share),
-                  title: const Text('分享文件'),
-                  onTap: () => Navigator.of(ctx).pop('share'),
-                ),
-                const SizedBox(height: 8),
-              ],
-            ),
-          );
-        });
+        final action = await showModalBottomSheet<String>(
+          context: context,
+          builder: (ctx) {
+            return SafeArea(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  ListTile(
+                    title: const Text('导出成功'),
+                    subtitle: Text('已保存: ${copied.path}'),
+                  ),
+                  ListTile(
+                    leading: const Icon(Icons.open_in_new),
+                    title: const Text('打开所在文件夹'),
+                    onTap: () => Navigator.of(ctx).pop('open'),
+                  ),
+                  ListTile(
+                    leading: const Icon(Icons.share),
+                    title: const Text('分享文件'),
+                    onTap: () => Navigator.of(ctx).pop('share'),
+                  ),
+                  const SizedBox(height: 8),
+                ],
+              ),
+            );
+          },
+        );
 
         if (action == 'share') {
           try {
             if (!kIsWeb) {
-              await Share.shareXFiles([XFile(copied.path)], text: 'Listtodo export');
+              await Share.shareXFiles([
+                XFile(copied.path),
+              ], text: 'Listtodo export');
             } else {
               // fallback
               await Share.share('Listtodo export: ${copied.path}');
@@ -389,18 +485,50 @@ class _StatsScreenState extends State<StatsScreen> {
           } catch (_) {}
         }
       } else {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Exported to ${file.path}')));
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text('Exported to ${file.path}')));
       }
     } catch (e) {
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Export failed')));
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text('Export failed')));
     }
   }
 
   Future<void> _onImport() async {
     try {
-      final rows = await ExcelIO.importSessionsFromXlsx();
-      if (rows.isEmpty) {
-        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('No valid rows found')));
+      final result = await ExcelIO.importSessionsFromXlsx();
+      final rows = result['rows'] as List<dynamic>;
+      final errors = result['errors'] as List<dynamic>;
+
+      if ((rows.isEmpty) && errors.isEmpty) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(const SnackBar(content: Text('No file selected')));
+        return;
+      }
+
+      if (rows.isEmpty && errors.isNotEmpty) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('No valid rows found in file')),
+        );
+        // show simple error count
+        await showDialog(
+          context: context,
+          builder: (_) {
+            return AlertDialog(
+              title: const Text('导入错误'),
+              content: Text('解析失败 ${errors.length} 行，请检查文件格式'),
+              actions: [
+                TextButton(
+                  onPressed: () => Navigator.of(context).pop(),
+                  child: const Text('确定'),
+                ),
+              ],
+            );
+          },
+        );
         return;
       }
       // Ask user how to handle missing task names and duplicates
@@ -409,48 +537,96 @@ class _StatsScreenState extends State<StatsScreen> {
         builder: (ctx) {
           bool createMissing = true;
           bool skipDuplicates = true;
-          return StatefulBuilder(builder: (c, setState) {
-            return SafeArea(
-              child: Padding(
-                padding: const EdgeInsets.all(16.0),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    const Text('Import Options', style: TextStyle(fontWeight: FontWeight.bold)),
-                    const SizedBox(height: 12),
-                    CheckboxListTile(
-                      title: const Text('Create missing tasks automatically'),
-                      value: createMissing,
-                      onChanged: (v) => setState(() => createMissing = v ?? true),
-                    ),
-                    CheckboxListTile(
-                      title: const Text('Skip duplicate sessions (same task & time)'),
-                      value: skipDuplicates,
-                      onChanged: (v) => setState(() => skipDuplicates = v ?? true),
-                    ),
-                    const SizedBox(height: 8),
-                    ElevatedButton(
-                      onPressed: () => Navigator.of(ctx).pop({'createMissing': createMissing, 'skipDuplicates': skipDuplicates}),
-                      child: const Text('Continue Import'),
-                    ),
-                  ],
+          return StatefulBuilder(
+            builder: (c, setState) {
+              return SafeArea(
+                child: Padding(
+                  padding: const EdgeInsets.all(16.0),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const Text(
+                        'Import Options',
+                        style: TextStyle(fontWeight: FontWeight.bold),
+                      ),
+                      const SizedBox(height: 12),
+                      CheckboxListTile(
+                        title: const Text('Create missing tasks automatically'),
+                        value: createMissing,
+                        onChanged: (v) =>
+                            setState(() => createMissing = v ?? true),
+                      ),
+                      CheckboxListTile(
+                        title: const Text(
+                          'Skip duplicate sessions (same task & time)',
+                        ),
+                        value: skipDuplicates,
+                        onChanged: (v) =>
+                            setState(() => skipDuplicates = v ?? true),
+                      ),
+                      const SizedBox(height: 8),
+                      ElevatedButton(
+                        onPressed: () => Navigator.of(ctx).pop({
+                          'createMissing': createMissing,
+                          'skipDuplicates': skipDuplicates,
+                        }),
+                        child: const Text('Continue Import'),
+                      ),
+                    ],
+                  ),
                 ),
-              ),
-            );
-          });
+              );
+            },
+          );
         },
       );
 
       if (action == null) return;
 
       final provider = Provider.of<TodoProvider>(context, listen: false);
-      final res = await provider.importSessions(rows,
-          createMissingTask: action['createMissing'] ?? true,
-          skipDuplicate: action['skipDuplicates'] ?? true);
+      // cast rows to proper type
+      final parsedRows = (rows as List).cast<Map<String, dynamic>>();
+      final res = await provider.importSessions(
+        parsedRows,
+        createMissingTask: action['createMissing'] ?? true,
+        skipDuplicate: action['skipDuplicates'] ?? true,
+      );
+      // Show import report and errors
+      final imported = res['imported'] ?? 0;
+      final createdTasks = res['createdTasks'] ?? 0;
+      final skippedMissing = res['skippedMissingTask'] ?? 0;
+      final skippedDuplicate = res['skippedDuplicate'] ?? 0;
 
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Imported ${res['imported']} rows, created ${res['createdTasks']} tasks, skippedMissing ${res['skippedMissingTask']}, skippedDuplicate ${res['skippedDuplicate']}')));
+      await showDialog(
+        context: context,
+        builder: (_) {
+          return AlertDialog(
+            title: const Text('导入完成'),
+            content: Text(
+              '导入 $imported 行，创建 $createdTasks 个任务，跳过缺失 $skippedMissing 行，跳过重复 $skippedDuplicate 行。' +
+                  (errors.isNotEmpty ? '\n解析错误 ${errors.length} 行，可查看错误详情。' : ''),
+            ),
+            actions: [
+              if (errors.isNotEmpty)
+                TextButton(
+                  onPressed: () {
+                    Navigator.of(context).pop();
+                    _showImportErrors(errors);
+                  },
+                  child: const Text('查看错误详情'),
+                ),
+              TextButton(
+                onPressed: () => Navigator.of(context).pop(),
+                child: const Text('确定'),
+              ),
+            ],
+          );
+        },
+      );
     } catch (e) {
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Import failed')));
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text('Import failed')));
     }
   }
 
